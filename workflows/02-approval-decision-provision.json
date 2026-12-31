@@ -1,0 +1,197 @@
+{
+  "id": "access-wf-02",
+  "name": "02 - Approval Decision & JIT Provisioning (Signed Single-Use Token)",
+  "active": true,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "nodes": [
+    {
+      "id": "w2-hook",
+      "name": "Approval Decision Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        80,
+        240
+      ],
+      "webhookId": "access-decision",
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "access-decision",
+        "responseMode": "responseNode",
+        "options": {}
+      }
+    },
+    {
+      "id": "w2-auth",
+      "name": "Validate X-Access-Token",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        320,
+        240
+      ],
+      "parameters": {
+        "jsCode": "const item = $input.first()?.json || {};\nconst headers = item.headers || {};\nconst expected = $env.ACCESS_API_TOKEN || '';\nconst provided = headers['x-access-token'] || headers['X-Access-Token'] || '';\nlet diff = expected.length ^ provided.length;\nconst maxLen = Math.max(expected.length, provided.length);\nfor (let i = 0; i < maxLen; i++) {\n  diff |= (expected.charCodeAt(i) || 0) ^ (provided.charCodeAt(i) || 0);\n}\nconst authorized = Boolean(expected) && diff === 0;\nreturn [{ json: { authorized, payload: item.body || {} } }];"
+      }
+    },
+    {
+      "id": "w2-if",
+      "name": "Authorized?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        540,
+        240
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "auth-ok",
+              "leftValue": "={{ $json.authorized }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "w2-401",
+      "name": "Respond 401 Unauthorized",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        780,
+        400
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ error: 'Unauthorized: missing or invalid X-Access-Token' }) }}",
+        "options": {
+          "responseCode": 401
+        }
+      }
+    },
+    {
+      "id": "w2-http",
+      "name": "Verify Token & Execute JIT Decision",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        780,
+        160
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ ($env.ACCESS_HUB_URL || 'http://access-approval-hub:8108') + '/api/decisions' }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Access-Token",
+              "value": "={{ $env.ACCESS_API_TOKEN }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.payload) }}",
+        "options": {
+          "timeout": 30000,
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "w2-resp",
+      "name": "Respond Decision Result",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1060,
+        160
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify($json.body || $json) }}",
+        "options": {
+          "responseCode": "={{ $json.statusCode || 200 }}"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Approval Decision Webhook": {
+      "main": [
+        [
+          {
+            "node": "Validate X-Access-Token",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate X-Access-Token": {
+      "main": [
+        [
+          {
+            "node": "Authorized?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Authorized?": {
+      "main": [
+        [
+          {
+            "node": "Verify Token & Execute JIT Decision",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond 401 Unauthorized",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify Token & Execute JIT Decision": {
+      "main": [
+        [
+          {
+            "node": "Respond Decision Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  }
+}

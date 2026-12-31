@@ -1,0 +1,506 @@
+{
+  "id": "access-wf-03",
+  "name": "03 - JIT Auto-Revocation, SLA Escalation & Health Watchdog",
+  "active": true,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "nodes": [
+    {
+      "id": "w3-sched",
+      "name": "Every 5 Minutes Schedule",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        80,
+        140
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 5
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "w3-hook",
+      "name": "Watchdog & Sweep Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        80,
+        340
+      ],
+      "webhookId": "access-watchdog",
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "access-watchdog",
+        "responseMode": "responseNode",
+        "options": {}
+      }
+    },
+    {
+      "id": "w3-auth",
+      "name": "Validate X-Access-Token",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        300,
+        240
+      ],
+      "parameters": {
+        "jsCode": "const item = $input.first()?.json || {};\nconst isWebhook = Boolean(item.headers);\nconst expected = $env.ACCESS_API_TOKEN || '';\nconst provided = isWebhook ? (item.headers['x-access-token'] || item.headers['X-Access-Token'] || '') : expected;\nlet diff = expected.length ^ provided.length;\nconst maxLen = Math.max(expected.length, provided.length);\nfor (let i = 0; i < maxLen; i++) {\n  diff |= (expected.charCodeAt(i) || 0) ^ (provided.charCodeAt(i) || 0);\n}\nconst authorized = Boolean(expected) && diff === 0;\nconst action = (item.body && item.body.action) || 'all';\nreturn [{ json: { authorized, is_webhook: isWebhook, action } }];"
+      }
+    },
+    {
+      "id": "w3-if",
+      "name": "Authorized?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        500,
+        240
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "auth-ok",
+              "leftValue": "={{ $json.authorized }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "w3-401",
+      "name": "Respond 401 Unauthorized",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        720,
+        440
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ error: 'Unauthorized: missing or invalid X-Access-Token' }) }}",
+        "options": {
+          "responseCode": 401
+        }
+      }
+    },
+    {
+      "id": "w3-health",
+      "name": "Check Hub Health",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        720,
+        200
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "={{ ($env.ACCESS_HUB_URL || 'http://access-approval-hub:8108') + '/health' }}",
+        "options": {
+          "timeout": 10000,
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "w3-healthy-if",
+      "name": "Hub Healthy?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        940,
+        200
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "health-200",
+              "leftValue": "={{ $json.statusCode }}",
+              "rightValue": 200,
+              "operator": {
+                "type": "number",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "w3-exp",
+      "name": "Sweep Expired JIT Grants",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1160,
+        100
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ ($env.ACCESS_HUB_URL || 'http://access-approval-hub:8108') + '/api/sweeps/expiry' }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Access-Token",
+              "value": "={{ $env.ACCESS_API_TOKEN }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 15000,
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "w3-sla",
+      "name": "Sweep SLA Escalations",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1380,
+        100
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ ($env.ACCESS_HUB_URL || 'http://access-approval-hub:8108') + '/api/sweeps/sla' }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Access-Token",
+              "value": "={{ $env.ACCESS_API_TOKEN }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 15000,
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "w3-sign-ok",
+      "name": "Sign Healthy Sweep Alert",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1600,
+        100
+      ],
+      "parameters": {
+        "jsCode": "function utf8Bytes(str){const b=[];for(let i=0;i<str.length;i++){let c=str.charCodeAt(i);if(c<128)b.push(c);else if(c<2048)b.push(192|(c>>6),128|(c&63));else if(c<55296||c>=57344)b.push(224|(c>>12),128|((c>>6)&63),128|(c&63));else{i++;c=65536+(((c&1023)<<10)|(str.charCodeAt(i)&1023));b.push(240|(c>>18),128|((c>>12)&63),128|((c>>6)&63),128|(c&63));}}return b;}\nconst K=[0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2];\nfunction rotr(x,n){return (x>>>n)|(x<<(32-n));}\nfunction sha256Bytes(msg){const l=msg.length;const m=msg.slice();m.push(0x80);while((m.length%64)!==56)m.push(0);const hi=Math.floor((l*8)/0x100000000),lo=(l*8)>>>0;m.push((hi>>>24)&255,(hi>>>16)&255,(hi>>>8)&255,hi&255,(lo>>>24)&255,(lo>>>16)&255,(lo>>>8)&255,lo&255);let H=[0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19];const w=new Array(64);for(let i=0;i<m.length;i+=64){for(let j=0;j<16;j++)w[j]=((m[i+j*4]<<24)|(m[i+j*4+1]<<16)|(m[i+j*4+2]<<8)|m[i+j*4+3])>>>0;for(let j=16;j<64;j++){const s0=rotr(w[j-15],7)^rotr(w[j-15],18)^(w[j-15]>>>3);const s1=rotr(w[j-2],17)^rotr(w[j-2],19)^(w[j-2]>>>10);w[j]=(w[j-16]+s0+w[j-7]+s1)>>>0;}let [a,b,c,d,e,f,g,h]=H;for(let j=0;j<64;j++){const S1=rotr(e,6)^rotr(e,11)^rotr(e,25);const ch=(e&f)^((~e)&g);const t1=(h+S1+ch+K[j]+w[j])>>>0;const S0=rotr(a,2)^rotr(a,13)^rotr(a,22);const maj=(a&b)^(a&c)^(b&c);const t2=(S0+maj)>>>0;h=g;g=f;f=e;e=(d+t1)>>>0;d=c;c=b;b=a;a=(t1+t2)>>>0;}H=[(H[0]+a)>>>0,(H[1]+b)>>>0,(H[2]+c)>>>0,(H[3]+d)>>>0,(H[4]+e)>>>0,(H[5]+f)>>>0,(H[6]+g)>>>0,(H[7]+h)>>>0];}const out=[];for(const v of H)out.push((v>>>24)&255,(v>>>16)&255,(v>>>8)&255,v&255);return out;}\nfunction hmacSha256Hex(keyStr,msgStr){let k=utf8Bytes(keyStr);if(k.length>64)k=sha256Bytes(k);while(k.length<64)k.push(0);const ipad=k.map(b=>b^0x36),opad=k.map(b=>b^0x5c);const inner=sha256Bytes(ipad.concat(utf8Bytes(msgStr)));return sha256Bytes(opad.concat(inner)).map(b=>b.toString(16).padStart(2,'0')).join('');}\nconst exp = $('Sweep Expired JIT Grants').first()?.json?.body || {};\nconst sla = $('Sweep SLA Escalations').first()?.json?.body || {};\nconst payloadObj = {\n  alert_type: 'watchdog_sweep_complete',\n  severity: 'info',\n  request_id: null,\n  hub_status_code: 200,\n  revoked_count: exp.revoked_count || 0,\n  escalated_count: sla.escalated_count || 0,\n  timestamp: new Date().toISOString()\n};\nconst raw = JSON.stringify(payloadObj);\nconst sig = 'sha256=' + hmacSha256Hex($env.ACCESS_HMAC_SECRET || '', raw);\nreturn [{ json: { raw, sig, revoked_count: exp.revoked_count || 0, escalated_count: sla.escalated_count || 0 } }];"
+      }
+    },
+    {
+      "id": "w3-post-ok",
+      "name": "Post Signed Healthy Alert",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1820,
+        100
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ ($env.ACCESS_HUB_URL || 'http://access-approval-hub:8108') + '/api/alerts/hmac' }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Signature-256",
+              "value": "={{ $json.sig }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={{ $json.raw }}",
+        "options": {
+          "timeout": 10000,
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "w3-resp-ok",
+      "name": "Respond Sweep & Watchdog OK",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        2040,
+        100
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ hub_healthy: true, revoked_count: $('Sign Healthy Sweep Alert').first().json.revoked_count, escalated_count: $('Sign Healthy Sweep Alert').first().json.escalated_count, alert_accepted: ($json.body && $json.body.accepted) || false }) }}",
+        "options": {
+          "responseCode": 200
+        }
+      }
+    },
+    {
+      "id": "w3-sign-err",
+      "name": "Sign Outage HMAC Alert",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1160,
+        320
+      ],
+      "parameters": {
+        "jsCode": "function utf8Bytes(str){const b=[];for(let i=0;i<str.length;i++){let c=str.charCodeAt(i);if(c<128)b.push(c);else if(c<2048)b.push(192|(c>>6),128|(c&63));else if(c<55296||c>=57344)b.push(224|(c>>12),128|((c>>6)&63),128|(c&63));else{i++;c=65536+(((c&1023)<<10)|(str.charCodeAt(i)&1023));b.push(240|(c>>18),128|((c>>12)&63),128|((c>>6)&63),128|(c&63));}}return b;}\nconst K=[0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2];\nfunction rotr(x,n){return (x>>>n)|(x<<(32-n));}\nfunction sha256Bytes(msg){const l=msg.length;const m=msg.slice();m.push(0x80);while((m.length%64)!==56)m.push(0);const hi=Math.floor((l*8)/0x100000000),lo=(l*8)>>>0;m.push((hi>>>24)&255,(hi>>>16)&255,(hi>>>8)&255,hi&255,(lo>>>24)&255,(lo>>>16)&255,(lo>>>8)&255,lo&255);let H=[0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19];const w=new Array(64);for(let i=0;i<m.length;i+=64){for(let j=0;j<16;j++)w[j]=((m[i+j*4]<<24)|(m[i+j*4+1]<<16)|(m[i+j*4+2]<<8)|m[i+j*4+3])>>>0;for(let j=16;j<64;j++){const s0=rotr(w[j-15],7)^rotr(w[j-15],18)^(w[j-15]>>>3);const s1=rotr(w[j-2],17)^rotr(w[j-2],19)^(w[j-2]>>>10);w[j]=(w[j-16]+s0+w[j-7]+s1)>>>0;}let [a,b,c,d,e,f,g,h]=H;for(let j=0;j<64;j++){const S1=rotr(e,6)^rotr(e,11)^rotr(e,25);const ch=(e&f)^((~e)&g);const t1=(h+S1+ch+K[j]+w[j])>>>0;const S0=rotr(a,2)^rotr(a,13)^rotr(a,22);const maj=(a&b)^(a&c)^(b&c);const t2=(S0+maj)>>>0;h=g;g=f;f=e;e=(d+t1)>>>0;d=c;c=b;b=a;a=(t1+t2)>>>0;}H=[(H[0]+a)>>>0,(H[1]+b)>>>0,(H[2]+c)>>>0,(H[3]+d)>>>0,(H[4]+e)>>>0,(H[5]+f)>>>0,(H[6]+g)>>>0,(H[7]+h)>>>0];}const out=[];for(const v of H)out.push((v>>>24)&255,(v>>>16)&255,(v>>>8)&255,v&255);return out;}\nfunction hmacSha256Hex(keyStr,msgStr){let k=utf8Bytes(keyStr);if(k.length>64)k=sha256Bytes(k);while(k.length<64)k.push(0);const ipad=k.map(b=>b^0x36),opad=k.map(b=>b^0x5c);const inner=sha256Bytes(ipad.concat(utf8Bytes(msgStr)));return sha256Bytes(opad.concat(inner)).map(b=>b.toString(16).padStart(2,'0')).join('');}\nconst statusCode = $input.first()?.json?.statusCode || 503;\nconst payloadObj = {\n  alert_type: 'watchdog_hub_outage',\n  severity: 'critical',\n  request_id: null,\n  hub_status_code: statusCode,\n  message: 'Access Approval Hub health check failed with HTTP ' + statusCode,\n  timestamp: new Date().toISOString()\n};\nconst raw = JSON.stringify(payloadObj);\nconst sig = 'sha256=' + hmacSha256Hex($env.ACCESS_HMAC_SECRET || '', raw);\nreturn [{ json: { raw, sig, statusCode, payloadObj } }];"
+      }
+    },
+    {
+      "id": "w3-post-err",
+      "name": "Post Signed Outage Alert",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1380,
+        320
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ ($env.ACCESS_HUB_URL || 'http://access-approval-hub:8108') + '/api/alerts/hmac' }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Signature-256",
+              "value": "={{ $json.sig }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={{ $json.raw }}",
+        "options": {
+          "timeout": 10000,
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "w3-resp-err",
+      "name": "Respond 503 Outage Detected",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1600,
+        320
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ hub_healthy: false, outage_detected: true, hub_status_code: $('Sign Outage HMAC Alert').first().json.statusCode, alert_accepted: ($json.body && $json.body.accepted) || false }) }}",
+        "options": {
+          "responseCode": 503
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Every 5 Minutes Schedule": {
+      "main": [
+        [
+          {
+            "node": "Validate X-Access-Token",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Watchdog & Sweep Webhook": {
+      "main": [
+        [
+          {
+            "node": "Validate X-Access-Token",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate X-Access-Token": {
+      "main": [
+        [
+          {
+            "node": "Authorized?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Authorized?": {
+      "main": [
+        [
+          {
+            "node": "Check Hub Health",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond 401 Unauthorized",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Hub Health": {
+      "main": [
+        [
+          {
+            "node": "Hub Healthy?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Hub Healthy?": {
+      "main": [
+        [
+          {
+            "node": "Sweep Expired JIT Grants",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Sign Outage HMAC Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sweep Expired JIT Grants": {
+      "main": [
+        [
+          {
+            "node": "Sweep SLA Escalations",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sweep SLA Escalations": {
+      "main": [
+        [
+          {
+            "node": "Sign Healthy Sweep Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sign Healthy Sweep Alert": {
+      "main": [
+        [
+          {
+            "node": "Post Signed Healthy Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Post Signed Healthy Alert": {
+      "main": [
+        [
+          {
+            "node": "Respond Sweep & Watchdog OK",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sign Outage HMAC Alert": {
+      "main": [
+        [
+          {
+            "node": "Post Signed Outage Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Post Signed Outage Alert": {
+      "main": [
+        [
+          {
+            "node": "Respond 503 Outage Detected",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  }
+}
