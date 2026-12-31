@@ -173,17 +173,17 @@ def main() -> None:
     <li><strong>Clone the repository</strong> into a local folder and launch the bootstrap script in PowerShell 7:
       <pre>git clone &lt;repo-url&gt; n8n-access-approval
 cd n8n-access-approval
-pwsh -ExecutionPolicy Bypass -File .\scripts\bootstrap.ps1 -Mode standalone</pre>
+pwsh -ExecutionPolicy Bypass -File .\scripts\\bootstrap.ps1 -Mode standalone</pre>
       This automatically generates <code>.env</code> with cryptographically random hex secrets, builds the FastAPI image, starts all 4 containers bound strictly to <code>127.0.0.1</code>, initializes the n8n owner account, and imports + publishes <code>WF-01</code>, <code>WF-02</code>, and <code>WF-03</code>.
     </li>
     <li><strong>Verify live end-to-end</strong> with the cross-platform PowerShell 7 suite (<code>9/9</code> checks, <code>0</code> PSScriptAnalyzer findings):
-      <pre>pwsh -ExecutionPolicy Bypass -File .\scripts\verify.ps1 -Mode standalone</pre>
+      <pre>pwsh -ExecutionPolicy Bypass -File .\scripts\\verify.ps1 -Mode standalone</pre>
     </li>
     <li><strong>Access the live interfaces</strong>: Control UI at <code>http://127.0.0.1:8108/</code>, Grafana at <code>http://127.0.0.1:3010/d/access-approval-overview</code>, and n8n at <code>http://127.0.0.1:5688/</code>.</li>
   </ol>
   <h3>Attach Mode (Reuse Existing Self-Hosted n8n at <code>https://localhost:8443</code>)</h3>
-  <pre>pwsh -ExecutionPolicy Bypass -File .\scripts\bootstrap.ps1 -Mode attach
-pwsh -ExecutionPolicy Bypass -File .\scripts\verify.ps1 -Mode attach</pre>
+  <pre>pwsh -ExecutionPolicy Bypass -File .\scripts\\bootstrap.ps1 -Mode attach
+pwsh -ExecutionPolicy Bypass -File .\scripts\\verify.ps1 -Mode attach</pre>
   <p>Attach mode omits <code>access-n8n</code>, attaches the existing <code>n8n</code> container to <code>access_net</code>, and cuts total RAM footprint from <strong>{ram['standalone_total']} MiB</strong> down to <strong>{ram['attach_total']} MiB</strong>.</p>
 </div>
 
@@ -321,7 +321,7 @@ pwsh -ExecutionPolicy Bypass -File .\scripts\verify.ps1 -Mode attach</pre>
   <ul>
     <li><strong>Port collision on 8108, 3010, or 5688:</strong> Override <code>HUB_HOST_PORT</code>, <code>GRAFANA_HOST_PORT</code>, or <code>N8N_HOST_PORT</code> in <code>.env</code> and re-run bootstrap.</li>
     <li><strong>404 immediately after n8n restart:</strong> Allow 3–5 seconds for n8n to register published webhook routes before running <code>verify.sh</code>.</li>
-    <li><strong>Windows PowerShell execution policy:</strong> Invoke with <code>pwsh -ExecutionPolicy Bypass -File .\scripts\bootstrap.ps1</code>.</li>
+    <li><strong>Windows PowerShell execution policy:</strong> Invoke with <code>pwsh -ExecutionPolicy Bypass -File .\scripts\\bootstrap.ps1</code>.</li>
   </ul>
   <h3>Strengths vs. Trade-Offs</h3>
   <table>

@@ -5,6 +5,7 @@ All notable changes to **Project 18 — n8n Access Request Approval Flow** are d
 ## [1.0.0] - 2026-12-22
 
 ### Fixed (2026-12-23)
+- PDF report: Windows commands now print in full. `build-pdf.py` had dropped some backslashes and letters.
 - `bootstrap.sh` and `bootstrap.ps1` now wait for `/healthz/readiness`, so the import and owner setup no longer race the first n8n database migration.
 - `record-demo.py` now signs in with the owner password from `.env`.
 - Added `.gitattributes` so Windows clones keep LF line endings in the shell scripts.
