@@ -1,0 +1,8 @@
+.env
+__pycache__/
+*.py[cod]
+*.log
+.DS_Store
+demo/_raw_video/
+benchmarks/*.tmp
+*.bak
