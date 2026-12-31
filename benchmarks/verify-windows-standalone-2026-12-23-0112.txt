@@ -1,0 +1,20 @@
+[verify.sh] Project 18 live verification (mode=standalone)
+  [PASS] V01: Hub /health returns 200
+  [PASS] V02: Grafana /api/health returns ok
+  [PASS] V03: n8n /healthz returns 200
+  [PASS] V04: Policies matrix exposes all 5 enterprise resources
+  [PASS] V05: WF-01 rejects missing X-Access-Token with 401
+  [PASS] V06: WF-01 low-risk prod_aws_readonly auto-approves with JIT grant
+  [PASS] V07: WF-01 SHA-256 idempotency guard blocks duplicate submission
+  [PASS] V08: WF-01 medium-risk github_repo_write enters pending_manager with signed token
+  [PASS] V09: WF-02 blocks SoD self-approval with HTTP 403
+  [PASS] V10: WF-02 rejects tampered approval token with HTTP 401
+  [PASS] V11: WF-02 valid Stage 1 manager approval provisions JIT grant
+  [PASS] V12: WF-02 rejects replayed single-use token with HTTP 409
+  [PASS] V13: WF-02 high-risk Stage 1 approval advances to pending_security with Stage 2 token
+  [PASS] V14: WF-02 high-risk Stage 2 security approval provisions JIT grant
+  [PASS] V15: WF-02 denial transitions request to denied
+  [PASS] V16: WF-03 automatically revokes expired JIT grants
+  [PASS] V17: WF-03 escalates SLA-breached pending approvals to backup approvers
+  [PASS] V18: WF-03 detects 503 outage and 200 recovery with signed HMAC alerts
+[verify.sh] Summary: 18/18 PASSED, 0 FAILED
