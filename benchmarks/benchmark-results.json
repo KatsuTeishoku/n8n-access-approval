@@ -1,0 +1,73 @@
+{
+  "project": "Project 18 - n8n Access Request Approval Flow",
+  "version": "1.0.0",
+  "timestamp_utc": "2026-12-21T17:47:20.536372+00:00",
+  "lifecycles": {
+    "total": 20,
+    "succeeded": 20,
+    "breakdown": {
+      "low_auto": 5,
+      "medium_1stage": 5,
+      "high_2stage": 5,
+      "denied": 5
+    },
+    "p50_ms": 89.42,
+    "p95_ms": 125.18,
+    "mean_ms": 87.63,
+    "throughput_per_sec": 11.41
+  },
+  "idempotency_replays": {
+    "tested": 10,
+    "blocked": 10,
+    "duplicates_created": 0,
+    "p50_ms": 45.0
+  },
+  "token_security_attacks": {
+    "tested": 5,
+    "blocked": 5,
+    "vectors": [
+      "SoD self-approval (403)",
+      "Forged nonce (401)",
+      "Tampered signature (401)",
+      "Malformed token (401)",
+      "Single-use replay (409)"
+    ]
+  },
+  "jit_auto_expiry": {
+    "tested": 5,
+    "revoked": 5,
+    "stale_active_grants": 0,
+    "sweep_ms": 104.92
+  },
+  "sla_escalations": {
+    "tested": 5,
+    "escalated": 5,
+    "sweep_ms": 107.56
+  },
+  "watchdog": {
+    "outage_http_code": 503,
+    "outage_detect_ms": 49.58,
+    "recovery_http_code": 200,
+    "recovery_detect_ms": 84.75
+  },
+  "kpis_snapshot": {
+    "total_requests": 120,
+    "active_grants": 66,
+    "pending_approvals": 18,
+    "revoked_expired": 18,
+    "denied": 18,
+    "sla_escalated": 18,
+    "verified_hmac_alerts": 250,
+    "audit_events": 432
+  },
+  "ram_footprint_mib": {
+    "standalone_total": 934.49,
+    "attach_total": 231.99,
+    "by_container": {
+      "access-n8n": 702.5,
+      "access-approval-hub": 46.64,
+      "access-grafana": 151.0,
+      "access-meta-pg": 34.35
+    }
+  }
+}

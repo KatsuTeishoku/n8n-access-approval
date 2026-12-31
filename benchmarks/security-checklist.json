@@ -1,0 +1,60 @@
+{
+  "passed": 9,
+  "total": 9,
+  "checks": [
+    {
+      "id": "SEC-01",
+      "title": ".env restricted to owner (0600)",
+      "status": "PASS",
+      "detail": "mode=0o600"
+    },
+    {
+      "id": "SEC-02",
+      "title": "Zero 0.0.0.0 / wildcard host port bindings",
+      "status": "PASS",
+      "detail": "checked 4 containers"
+    },
+    {
+      "id": "SEC-03",
+      "title": "PostgreSQL 16 (access-meta-pg) exposes zero host ports",
+      "status": "PASS",
+      "detail": "access-meta-pg 5432/tcp"
+    },
+    {
+      "id": "SEC-04",
+      "title": "Unauthenticated WF-01 webhook & Hub API return 401",
+      "status": "PASS",
+      "detail": "wf=401, api=401"
+    },
+    {
+      "id": "SEC-05",
+      "title": "HMAC alert sink rejects forged signature (401) & accepts valid (200)",
+      "status": "PASS",
+      "detail": "bad=401, ok=200"
+    },
+    {
+      "id": "SEC-06",
+      "title": "Separation of Duties blocks self-approval with 403",
+      "status": "PASS",
+      "detail": "status=403"
+    },
+    {
+      "id": "SEC-07",
+      "title": "Tampered approval token rejected with 401",
+      "status": "PASS",
+      "detail": "status=401"
+    },
+    {
+      "id": "SEC-08",
+      "title": "Single-use approval token replay blocked with 409",
+      "status": "PASS",
+      "detail": "first=200, replay=409"
+    },
+    {
+      "id": "SEC-09",
+      "title": "Grafana requires auth (401) & git-tracked secret scan returns 0 hits",
+      "status": "PASS",
+      "detail": "grafana=401, scan_rc=0"
+    }
+  ]
+}
