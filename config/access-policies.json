@@ -1,0 +1,100 @@
+{
+  "version": "1.0.0",
+  "allowed_ttl_presets": {
+    "1h": 3600,
+    "4h": 14400,
+    "24h": 86400,
+    "7d": 604800
+  },
+  "min_test_ttl_seconds": 1,
+  "max_ttl_seconds": 604800,
+  "risk_tiers": {
+    "low": {
+      "stages_required": 0,
+      "auto_approve": true,
+      "default_sla_minutes": 60,
+      "description": "Policy auto-approved read-only or low-blast-radius access with mandatory JIT TTL."
+    },
+    "medium": {
+      "stages_required": 1,
+      "auto_approve": false,
+      "stage_roles": [
+        "manager"
+      ],
+      "default_sla_minutes": 30,
+      "description": "Requires 1-stage Manager approval via signed single-use token before JIT provisioning."
+    },
+    "high": {
+      "stages_required": 2,
+      "auto_approve": false,
+      "stage_roles": [
+        "manager",
+        "security"
+      ],
+      "default_sla_minutes": 15,
+      "description": "Requires 2-stage sequential Manager + Security approval via separate signed single-use tokens."
+    }
+  },
+  "resources": {
+    "prod_aws_readonly": {
+      "display_name": "AWS Production Read-Only (IAM)",
+      "adapter": "aws_iam",
+      "risk_tier": "low",
+      "default_ttl": "4h",
+      "max_ttl": "24h",
+      "sla_minutes": 60,
+      "stage1_approver": "policy-engine@company.local",
+      "stage2_approver": null,
+      "backup_approver": "cloud-oncall@company.local",
+      "entitlement": "arn:aws:iam::000000000000:role/ReadOnlyAudit"
+    },
+    "github_repo_write": {
+      "display_name": "GitHub Production Repo Write",
+      "adapter": "github",
+      "risk_tier": "medium",
+      "default_ttl": "4h",
+      "max_ttl": "24h",
+      "sla_minutes": 30,
+      "stage1_approver": "eng-manager@company.local",
+      "stage2_approver": null,
+      "backup_approver": "vp-eng@company.local",
+      "entitlement": "company-eng/core-platform:push"
+    },
+    "vpn_contractor": {
+      "display_name": "Corporate VPN (Contractor Tunnel)",
+      "adapter": "vpn_gateway",
+      "risk_tier": "medium",
+      "default_ttl": "24h",
+      "max_ttl": "7d",
+      "sla_minutes": 30,
+      "stage1_approver": "it-manager@company.local",
+      "stage2_approver": null,
+      "backup_approver": "netops-lead@company.local",
+      "entitlement": "vpn-group:contractor-split-tunnel"
+    },
+    "snowflake_analyst": {
+      "display_name": "Snowflake Analytics Warehouse (PII-Masked)",
+      "adapter": "snowflake",
+      "risk_tier": "high",
+      "default_ttl": "4h",
+      "max_ttl": "24h",
+      "sla_minutes": 15,
+      "stage1_approver": "data-manager@company.local",
+      "stage2_approver": "secops-lead@company.local",
+      "backup_approver": "ciso-oncall@company.local",
+      "entitlement": "ROLE_ANALYST_MASKED_PROD"
+    },
+    "k8s_prod_debug": {
+      "display_name": "Kubernetes Production Debug RBAC",
+      "adapter": "kubernetes",
+      "risk_tier": "high",
+      "default_ttl": "1h",
+      "max_ttl": "4h",
+      "sla_minutes": 15,
+      "stage1_approver": "sre-manager@company.local",
+      "stage2_approver": "secops-lead@company.local",
+      "backup_approver": "ciso-oncall@company.local",
+      "entitlement": "clusterrole/prod-ephemeral-debug"
+    }
+  }
+}
