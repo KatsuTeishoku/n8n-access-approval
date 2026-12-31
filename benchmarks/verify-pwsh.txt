@@ -1,0 +1,11 @@
+[verify.ps1] Project 18 PowerShell 7 verification (Mode=standalone)
+  [PASS] P01: Hub /health returns ok
+  [PASS] P02: Grafana /api/health returns ok
+  [PASS] P03: n8n /healthz returns ok
+  [PASS] P04: WF-01 rejects unauthorized call with 401
+  [PASS] P05: Low-risk auto-approve + SHA-256 replay guard
+  [PASS] P06: SoD self-approval blocked with HTTP 403
+  [PASS] P07: Manager approval provisions JIT grant & replay returns 409
+  [PASS] P08: WF-03 watchdog sweep succeeds with signed HMAC alert
+  [PASS] P09: Hub metrics & verified HMAC alerts populated
+[verify.ps1] Summary: 9/9 PASSED, 0 FAILED
