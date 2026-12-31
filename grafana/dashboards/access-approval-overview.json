@@ -1,0 +1,264 @@
+{
+  "uid": "access-approval-overview",
+  "title": "Project 18 — Access Request Approval & JIT Telemetry",
+  "tags": [
+    "n8n",
+    "access-approval",
+    "jit",
+    "security"
+  ],
+  "timezone": "Asia/Manila",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "10s",
+  "time": {
+    "from": "now-6h",
+    "to": "now"
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Total Access Requests",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "access-meta-pg-ds"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 0,
+        "y": 0
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawSql": "SELECT COUNT(*) AS value FROM access_requests;"
+        }
+      ],
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none"
+      }
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Active JIT Grants",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "access-meta-pg-ds"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 4,
+        "y": 0
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawSql": "SELECT COUNT(*) AS value FROM active_grants WHERE status = 'active';"
+        }
+      ],
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none"
+      }
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Auto-Revoked Expired",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "access-meta-pg-ds"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 8,
+        "y": 0
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawSql": "SELECT COUNT(*) AS value FROM active_grants WHERE status = 'revoked_expired';"
+        }
+      ],
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none"
+      }
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "Denied Requests",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "access-meta-pg-ds"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 12,
+        "y": 0
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawSql": "SELECT COUNT(*) AS value FROM access_requests WHERE status = 'denied';"
+        }
+      ],
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none"
+      }
+    },
+    {
+      "id": 5,
+      "type": "stat",
+      "title": "SLA Escalations",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "access-meta-pg-ds"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 16,
+        "y": 0
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawSql": "SELECT COUNT(*) AS value FROM access_requests WHERE sla_escalated = TRUE;"
+        }
+      ],
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none"
+      }
+    },
+    {
+      "id": 6,
+      "type": "stat",
+      "title": "Verified HMAC Alerts",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "access-meta-pg-ds"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 20,
+        "y": 0
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawSql": "SELECT COUNT(*) AS value FROM alert_sink_events WHERE signature_valid = TRUE;"
+        }
+      ],
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none"
+      }
+    },
+    {
+      "id": 7,
+      "type": "barchart",
+      "title": "Requests by Resource & Risk Tier",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "access-meta-pg-ds"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawSql": "SELECT resource_id || ' (' || risk_tier || ')' AS resource, COUNT(*) AS requests FROM access_requests GROUP BY resource_id, risk_tier ORDER BY requests DESC;"
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "type": "barchart",
+      "title": "Audit Events by Type (Security & Lifecycle)",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "access-meta-pg-ds"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawSql": "SELECT event_type, COUNT(*) AS events FROM audit_events GROUP BY event_type ORDER BY events DESC LIMIT 12;"
+        }
+      ]
+    },
+    {
+      "id": 9,
+      "type": "table",
+      "title": "Recent Access Requests & Approval Status",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "access-meta-pg-ds"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 14,
+        "x": 0,
+        "y": 12
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawSql": "SELECT request_id, requester_email, resource_id, risk_tier, ttl_label, status, sla_escalated, created_at FROM access_requests ORDER BY created_at DESC LIMIT 20;"
+        }
+      ]
+    },
+    {
+      "id": 10,
+      "type": "table",
+      "title": "Verified HMAC-SHA256 Alert Sink Events",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "access-meta-pg-ds"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 10,
+        "x": 14,
+        "y": 12
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawSql": "SELECT id, alert_type, severity, request_id, signature_valid, received_at FROM alert_sink_events ORDER BY id DESC LIMIT 20;"
+        }
+      ]
+    }
+  ]
+}
